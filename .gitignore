@@ -4,5 +4,6 @@ __pycache__/
 *.pyc
 .venv/
 profiles.json
+cards.json
 numbers.md
 review-notes.json

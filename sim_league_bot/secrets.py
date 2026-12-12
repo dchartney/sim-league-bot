@@ -58,6 +58,14 @@ def _fetch_from_openbao() -> None:
         print("INFO: secrets fetched from OpenBao via AppRole", file=sys.stderr)
     except Exception as exc:
         print(f"WARN: OpenBao login/fetch failed, falling back to .env: {exc}", file=sys.stderr)
+        return
+    # Optional: only the driver-card commands need these, so a missing entry must not stop the bot.
+    try:
+        _bao_fetch(addr, token, "sim-league-bot/site", {"draft_token": "SITE_DRAFT_TOKEN",
+                                                        "cf_client_id": "CF_ACCESS_CLIENT_ID",
+                                                        "cf_client_secret": "CF_ACCESS_CLIENT_SECRET"})
+    except Exception as exc:
+        print(f"INFO: no website secrets in OpenBao, driver cards are off: {type(exc).__name__}", file=sys.stderr)
 
 
 def require(name: str) -> str:

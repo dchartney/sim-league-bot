@@ -10,7 +10,7 @@ from typing import Optional
 import discord
 from discord import app_commands
 
-from . import admins, discordchan, feedback, nl, numbers, profiles, ratelimit, reviews, rule_edit, rules, voice, results
+from . import admins, card_commands, discordchan, feedback, nl, numbers, profiles, ratelimit, reviews, rule_edit, rules, voice, results
 
 
 def _caller_id(interaction: discord.Interaction) -> str:
@@ -180,6 +180,8 @@ def setup(tree: app_commands.CommandTree) -> None:
                 f"Lines I couldn't read a number from: {len(skipped)}"
                 + (f" (e.g. `{skipped[0]}`)" if skipped else ""))
         await interaction.followup.send(text[:1900], ephemeral=True)
+
+    card_commands.setup(tree)
 
     for group in (rule_group, results_group, feedback_group):
         tree.add_command(group)
