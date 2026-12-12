@@ -87,6 +87,26 @@ class _ConfirmInvites(discord.ui.View):
         await interaction.response.edit_message(content="Cancelled. Nobody was messaged.", view=None)
 
 
+async def link_pages(client: discord.Client) -> tuple:
+    """Send the website the Discord ID for every unlinked page the signup list names. (linked, skipped) lines."""
+    missing = await asyncio.to_thread(site_client.missing_links)
+    who = await cards.roster(client)
+    linked, skipped = [], []
+    for driver in missing:
+        number, name = driver["car_number"], driver["name"]
+        uid = who.get(number)
+        if uid is None:
+            skipped.append(f"#{number} {name}: no single match in the signup list")
+            continue
+        try:
+            await asyncio.to_thread(site_client.send_link, name, number, uid)
+        except site_client.SiteError as exc:
+            skipped.append(f"#{number} {name}: {exc}")
+        else:
+            linked.append(f"#{number} {name} - <@{uid}>")
+    return linked, skipped
+
+
 def setup(tree: app_commands.CommandTree) -> None:
     @tree.command(name="driver-card", description="(Admin) DM one driver to fill out their website card")
     @app_commands.describe(member="Who Ricky should message", car_number="The car number on their website page")
@@ -149,3 +169,20 @@ def setup(tree: app_commands.CommandTree) -> None:
         options = {"view": _ConfirmInvites(interaction.user.id, ready, ids.start)} if ready else {}
         await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True,
                                         allowed_mentions=discord.AllowedMentions.none(), **options)
+
+    @tree.command(name="driver-links", description="(Admin) Link website driver pages to Discord accounts from the signup list")
+    async def link(interaction: discord.Interaction):
+        if not _is_admin(interaction):
+            await interaction.response.send_message("Only an admin can do that.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        try:
+            linked, skipped = await link_pages(interaction.client)
+        except (site_client.SiteError, LookupError) as exc:
+            await interaction.followup.send(f"Can't do that: {exc}", ephemeral=True)
+            return
+        lines = [f"**Linked {len(linked)} driver pages** (nobody was messaged)", *linked]
+        if skipped:
+            lines += ["", f"Not linked ({len(skipped)}):", *skipped]
+        await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())

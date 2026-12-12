@@ -76,3 +76,15 @@ def missing_ids() -> list:
 
 def send_cust_id(name: str, car_number: int, cust_id: int) -> None:
     _call("POST", "/api/driver-ids/", json={"name": name, "car_number": car_number, "iracing_cust_id": cust_id})
+
+
+def missing_links() -> list:
+    """[{"car_number": 5, "name": "..."}] - published driver pages no Discord account can sign in to yet."""
+    drivers = _call("GET", "/api/driver-links/missing/").get("drivers")
+    if not isinstance(drivers, list):
+        raise SiteError("unexpected reply from the website")
+    return drivers
+
+
+def send_link(name: str, car_number: int, discord_id: str) -> None:
+    _call("POST", "/api/driver-links/", json={"name": name, "car_number": car_number, "discord_id": str(discord_id)})
