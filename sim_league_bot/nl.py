@@ -76,8 +76,8 @@ def _load_schedule() -> str:
 
 
 # Only offered in DMs (a report from inside the admin channel would just post
-# to itself). Rule 12.1 of the rule book is the on-track complaint process
-# (video evidence + exact wording to the admin team), but David's decision:
+# to itself). Rule 11.1.4 of the rule book is the on-track review process
+# (specifics plus optional replay evidence), but David's decision:
 # evidence is NEVER a gate - harassment/verbal abuse may have no recording and
 # must still reach the admins.
 REPORT_TOOL = {
@@ -89,8 +89,8 @@ REPORT_TOOL = {
         "report for lack of video or other evidence - the admins want these regardless. If the report is thin, "
         "ask ONCE for the useful details (who, when, which race/where, and for an on-track incident ALWAYS ask "
         "which lap it happened on, what was said or happened, and a "
-        "clip/link/screenshot if they happen to have one, mentioning rule 12.1 asks for video of on-track "
-        "issues but it is optional); if they have nothing more or just want it sent, file it right away. "
+        "clip/link/screenshot if they happen to have one, mentioning rule 11.1.4 says replay evidence helps "
+        "on-track reviews but is optional); if they have nothing more or just want it sent, file it right away. "
         "Do not use this for ambiguous rule questions (use escalate_ruling) or bot bugs/ideas "
         "(use report_bug / request_feature)."
     ),
