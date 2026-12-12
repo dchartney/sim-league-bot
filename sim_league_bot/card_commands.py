@@ -6,7 +6,7 @@ from typing import Optional
 import discord
 from discord import app_commands
 
-from . import admins, cards, site_client
+from . import admins, cards, ids, site_client
 
 
 def _is_admin(interaction: discord.Interaction) -> bool:
@@ -30,11 +30,31 @@ async def _plan(client: discord.Client) -> tuple:
     return ready, skipped
 
 
+async def _id_plan(client: discord.Client) -> tuple:
+    """(to_ask [(uid, name, number)], skipped [str]). Raises SiteError / LookupError."""
+    missing = await asyncio.to_thread(site_client.missing_ids)
+    who = await cards.roster(client)
+    ready, skipped = [], []
+    for driver in missing:
+        number, name = driver["car_number"], driver["name"]
+        uid = who.get(number)
+        if uid is None:
+            skipped.append(f"#{number} {name}: no single match in the signup list")
+        elif cards.live_session(uid) and not cards.live_session(uid).get("payload"):
+            skipped.append(f"#{number} {name}: still in the card interview, which asks for it")
+        elif ids.asked(uid):
+            skipped.append(f"#{number} {name}: already asked")
+        else:
+            ready.append((uid, name, number))
+    return ready, skipped
+
+
 class _ConfirmInvites(discord.ui.View):
-    def __init__(self, owner_id: int, ready: list):
+    def __init__(self, owner_id: int, ready: list, starter=None):
         super().__init__(timeout=600)
         self.owner_id = owner_id
         self.ready = ready
+        self.starter = starter  # None = the card interview
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.owner_id
@@ -47,7 +67,10 @@ class _ConfirmInvites(discord.ui.View):
         for uid, name, number in self.ready:
             try:
                 user = await interaction.client.fetch_user(int(uid))
-                ok, status = await cards.start(user, interaction.client, name, number)
+                if self.starter:
+                    ok, status = await self.starter(user, name, number)
+                else:
+                    ok, status = await cards.start(user, interaction.client, name, number)
             except discord.HTTPException:
                 ok, status = False, "Discord couldn't find them"
             if ok:
@@ -105,5 +128,24 @@ def setup(tree: app_commands.CommandTree) -> None:
         if skipped:
             lines += ["", f"Skipped ({len(skipped)}):", *skipped]
         options = {"view": _ConfirmInvites(interaction.user.id, ready)} if ready else {}
+        await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none(), **options)
+
+    @tree.command(name="driver-ids", description="(Admin) Ask drivers who have no iRacing Customer ID on their page")
+    async def missing(interaction: discord.Interaction):
+        if not _is_admin(interaction):
+            await interaction.response.send_message("Only an admin can do that.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        try:
+            ready, skipped = await _id_plan(interaction.client)
+        except (site_client.SiteError, LookupError) as exc:
+            await interaction.followup.send(f"Can't do that: {exc}", ephemeral=True)
+            return
+        lines = [f"**{len(ready)} drivers would get a DM asking for their iRacing Customer ID**"]
+        lines += [f"#{number} {name} - <@{uid}>" for uid, name, number in ready]
+        if skipped:
+            lines += ["", f"Skipped ({len(skipped)}):", *skipped]
+        options = {"view": _ConfirmInvites(interaction.user.id, ready, ids.start)} if ready else {}
         await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True,
                                         allowed_mentions=discord.AllowedMentions.none(), **options)

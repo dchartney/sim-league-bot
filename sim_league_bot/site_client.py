@@ -60,7 +60,19 @@ def blank_cards() -> list:
     return drivers
 
 
-def send_card(payload: dict) -> str:
-    """Save a draft on the driver's existing page. Returns the full admin edit link."""
+def send_card(payload: dict) -> tuple:
+    """Save a draft on the driver's existing page. Returns (full admin edit link, warning or "")."""
     body = _call("POST", "/api/driver-drafts/", json={**payload, "update_existing": True})
-    return base_url() + str(body.get("edit_url", "/admin/"))
+    return base_url() + str(body.get("edit_url", "/admin/")), str(body.get("warning", ""))
+
+
+def missing_ids() -> list:
+    """[{"car_number": 5, "name": "..."}] - published driver pages with no iRacing customer ID."""
+    drivers = _call("GET", "/api/driver-ids/missing/").get("drivers")
+    if not isinstance(drivers, list):
+        raise SiteError("unexpected reply from the website")
+    return drivers
+
+
+def send_cust_id(name: str, car_number: int, cust_id: int) -> None:
+    _call("POST", "/api/driver-ids/", json={"name": name, "car_number": car_number, "iracing_cust_id": cust_id})

@@ -52,6 +52,9 @@ SYSTEM = (
     "(2) Their iRacing name and current iRating (ask together). (3) Their real first and last name, as they "
     "want it shown in the server. (4) Their car number: ask what number they would like (they type it, 1 to 99; 0 is reserved for the pace car). When they give one, call claim_number with it. The bot tells you if it is free or taken; if taken, offer the suggested alternatives and let them pick again. Once you have (1)-(3) ask for the number in your next message. Make sure all of these appear in "
     "the finished profile exactly as given.\n"
+    "- Also ask for their iRacing Customer ID (the number on their iRacing account/profile page) and ALWAYS say why: "
+    "it is how their race results and stats get matched to their driver page, only league admins can see it, and it "
+    "is never shown on the website. It is optional; if they give it, pass it to finish_profile as iracing_cust_id.\n"
     "- Then ask ONE or TWO questions at a time, conversationally, reacting briefly to what they say. Cover roughly "
     "these topics (skip any that don't fit, follow up if an answer is interesting): how long they've sim "
     "raced / how they got into it; real-life or iRacing background and favourite car or series; home or "
@@ -85,6 +88,7 @@ TOOLS = [
                 "how_heard": {"type": "string", "description": "How they heard about the SCSRA"},
                 "iracing_name": {"type": "string"},
                 "irating": {"type": "string", "description": "Current iRating as they gave it"},
+                "iracing_cust_id": {"type": "string", "description": "Their iRacing Customer ID, digits only, if given"},
                 "full_name": {"type": "string", "description": "Real first and last name for the server nickname, e.g. 'John Smith'"},
                 "qa": {
                     "type": "array",
@@ -209,6 +213,8 @@ def _format_post(user_id: str, session: dict, fields: dict, qa: list, tweet: str
     lines = [f"**New driver profile: {session['name']}** (<@{user_id}>)"]
     if fields.get("iracing_name") or fields.get("irating"):
         lines.append(f"**iRacing:** {fields.get('iracing_name', '?')} | iRating {fields.get('irating', '?')}")
+    if fields.get("iracing_cust_id"):
+        lines.append(f"**iRacing Customer ID (admins only, add to their driver page):** {str(fields['iracing_cust_id'])[:12]}")
     if fields.get("how_heard"):
         lines.append(f"**Heard about SCSRA via:** {str(fields['how_heard'])[:300]}")
     if session.get("number") is not None:
@@ -328,7 +334,7 @@ async def _run_turn(client: discord.Client, data: dict, user_id: str, session: d
     if tool is not None and tool.name == "finish_profile":
         qa = tool.input.get("qa") or []
         tweet = tool.input.get("tweet") or ""
-        fields = {k: tool.input.get(k) for k in ("how_heard", "iracing_name", "irating", "full_name")}
+        fields = {k: tool.input.get(k) for k in ("how_heard", "iracing_name", "irating", "full_name", "iracing_cust_id")}
         number = session.get("number")
         full_name = (fields.get("full_name") or "").strip()
         nick = f"{full_name} #{number}" if full_name and number is not None else None

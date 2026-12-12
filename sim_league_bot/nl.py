@@ -32,7 +32,7 @@ from typing import Optional
 import discord
 from anthropic import Anthropic
 
-from . import admins, cards, discordchan, feedback, profiles, ratelimit, reviews, rule_changes, rule_chat, rules, voice
+from . import admins, cards, discordchan, feedback, ids, profiles, ratelimit, reviews, rule_changes, rule_chat, rules, voice
 
 CLASSIFY_MODEL = "claude-haiku-4-5"
 MAIN_MODEL = "claude-opus-4-5"
@@ -444,6 +444,8 @@ async def handle(message: discord.Message, client: discord.Client) -> None:
     user_id = str(message.author.id)
     # A DM from someone mid driver-card or new-driver interview goes there, not the Q&A flow.
     if not admin_chat and await cards.handle_reply(message, client):
+        return
+    if not admin_chat and await ids.handle_reply(message, client):
         return
     if not admin_chat and await profiles.handle_reply(message, client):
         return

@@ -48,6 +48,9 @@ SYSTEM = (
     "admin reviews it, that they can pass on any question or say 'skip' to stop, and ask your first question.\n"
     "- Ask ONE or TWO questions at a time and react briefly to the answers. Do not ask for their name, car number, "
     "iRating or how they found the league.\n"
+    "- Early on, ask for their iRacing Customer ID (the number on their iRacing account/profile page) and ALWAYS say "
+    "why: it is how their race results and stats get matched to their driver page, only league admins can see it, and "
+    "it is never shown on the website. It is optional. Pass it to finish_card as iracing_cust_id, digits only.\n"
     "- Card details to cover: hometown (town and state or country only); what year they started sim racing; "
     "favorite track; favorite car; racing hero.\n"
     "- Rig: wheel base, wheel, pedals, shifter, handbrake, and display (single monitor, triples, ultrawide or VR). "
@@ -74,6 +77,7 @@ TOOLS = [
             "properties": {
                 **{key: _TEXT for key in (*ABOUT_LIMITS, *RIG_LIMITS)},
                 "display": {"type": "string", "enum": list(DISPLAYS)},
+                "iracing_cust_id": _TEXT,
                 "qa": {"type": "array", "maxItems": MAX_QA, "items": {
                     "type": "object", "properties": {"question": _TEXT, "answer": _TEXT},
                     "required": ["question", "answer"]}},
@@ -158,6 +162,9 @@ def build_payload(name: str, car_number: int, fields: dict) -> dict:
         payload["rig"] = rig
     if fields.get("display") in DISPLAYS:
         payload["display"] = fields["display"]
+    digits = str(fields.get("iracing_cust_id") or "").strip()
+    if digits.isascii() and digits.isdigit() and 0 < int(digits) < 2**31:
+        payload["iracing_cust_id"] = int(digits)
     qa = []
     for item in fields.get("qa") or []:
         if isinstance(item, dict):
@@ -179,6 +186,8 @@ def preview_chunks(payload: dict) -> list:
     lines += [f"**{label}:** {values[key]}" for key, label in LABELS.items() if key in values]
     if "display" in payload:
         lines.append(f"**Display:** {DISPLAYS[payload['display']]}")
+    if "iracing_cust_id" in payload:
+        lines.append(f"**iRacing Customer ID:** {payload['iracing_cust_id']} (admins only, never on the website)")
     for item in payload.get("qa", []):
         lines += ["", f"**Q:** {item['question']}", f"**A:** {item['answer']}"]
     lines += ["", "Look right? Press **Send to admins**. To change something, just tell me."]
@@ -225,7 +234,7 @@ class CardButton(discord.ui.DynamicItem[discord.ui.Button], template=r"scsra-car
             await interaction.response.defer()
             payload = session["payload"]
             try:
-                link = await asyncio.to_thread(site_client.send_card, payload)
+                link, warning = await asyncio.to_thread(site_client.send_card, payload)
             except site_client.SiteError as exc:
                 await interaction.followup.send(
                     "I couldn't get it to the website just now. Your answers are saved - "
@@ -239,7 +248,8 @@ class CardButton(discord.ui.DynamicItem[discord.ui.Button], template=r"scsra-car
             await interaction.followup.send("Sent! An admin will look it over and publish it. Thanks, driver!")
             await discordchan.post(
                 interaction.client, "PROFILE_CHANNEL_NAME",
-                f"**Driver card ready for review: {payload['name']} #{payload['car_number']}**\n<{link}>")
+                f"**Driver card ready for review: {payload['name']} #{payload['car_number']}**\n<{link}>"
+                + (f"\nNote: {warning}" if warning else ""))
 
 
 # ---- turn handling ---------------------------------------------------------
